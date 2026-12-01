@@ -1007,9 +1007,9 @@ async function loadAdmin() {
     const users = d.docs.map(x => {
       const v = x.data(), dd = merged(v, null), mm = mem.find(y => y.uid === x.id && y.cid === v.cid);
       // Konto angelegt: von der App mitgespeichert (created), sonst geschätzt über den ersten Stempel
-      const first = dd.sessions.reduce((a, s) => Math.min(a, s.s || Infinity), Infinity);
+      const first = dd.sessions.reduce((a, s) => Math.min(a, s.s || Infinity), Infinity), c = makeCalc(dd, Date.now());
       return { uid: x.id, name: dd.settings.name || mm?.name || v.email || 'Ohne Namen', email: v.email || mm?.email || '', cid: v.cid || null, status: mm?.status,
-        open: openState(dd.sessions), last: dd.sessions.reduce((a, s) => Math.max(a, s.e || Date.now()), 0), balance: makeCalc(dd, Date.now()).balance(t),
+        open: openState(dd.sessions), last: dd.sessions.reduce((a, s) => Math.max(a, s.e || Date.now()), 0), balance: c.balance(t), today: c.range(t, t)[0]?.net || 0,
         created: v.created || (first < Infinity ? first : 0), guess: !v.created, firm: mm?.status === 'active' };
     });
     const slots = Object.fromEntries(sl.docs.map(x => [x.id, { n: x.data().n, at: x.data().at?.toMillis?.() || 0 }]));
@@ -1071,7 +1071,7 @@ function renderAdmin() {
     ${kpi(st ? euro(st.netto) : '…', 'eingenommen', "openAdmin('pro')")}${kpi(byKind('none').length, 'ohne Pro (müssten zahlen)', "adminFilter = 'none'; openAdmin('users')")}</div>
   <p class="hint">Pro-Begrenzung seit ${dDay(PRO_OLD)}, Abo-Verkauf seit ${dDay(PRO_SALE)}. ${byKind('old').length} Konten zahlen nie, die Gratis-Plätze sind kostenlos bis zum App-Launch.${a.statsErr ? ` <span class="red">Stripe: ${esc(a.statsErr)}</span>` : ''}</p>
   <div class="label">Nutzung</div>
-  <div class="kpis">${kpi(a.users.length, 'Nutzer')}${kpi(a.companies.length, 'Firmen')}${kpi(a.users.filter(u => u.open && !u.open.stale && !u.open.pause).length, 'gerade eingestempelt')}${kpi(a.users.filter(u => u.last > wk).length, 'aktiv (7 Tage)')}</div>
+  <div class="kpis">${kpi(a.users.length, 'Nutzer')}${kpi(a.companies.length, 'Firmen')}${kpi(a.users.filter(isRunning).length, 'gerade eingestempelt', "openAdmin('now')")}${kpi(a.users.filter(u => u.last > wk).length, 'aktiv (7 Tage)')}</div>
   <div class="label">Bereiche</div>
   <div class="group">
     ${cat('🏢', 'Firmen', `${a.companies.length} ${a.companies.length === 1 ? 'Firma' : 'Firmen'}${pend ? ` · <span class="red">${pend} Anfrage${pend > 1 ? 'n' : ''} offen</span>` : ''}`, 'firms')}
@@ -1087,14 +1087,24 @@ function renderAdmin() {
 // Bereich als eigenes Fenster (ganzer Bildschirm)
 function openAdmin(k) {
   adminCat = k;
-  const title = { firms: 'Firmen', users: 'Nutzer', pro: 'Pro & Abos', fb: 'Feedback' }[k];
-  const body = { firms: adminFirms, users: () => adminUsersSheet(), pro: adminPro, fb: () => pushAskHtml('Bei neuem Feedback benachrichtigen') + `<div id="fblist">${feedbackAdminHtml()}</div>` }[k]();
+  const title = { firms: 'Firmen', users: 'Nutzer', pro: 'Pro & Abos', fb: 'Feedback', now: 'Gerade eingestempelt' }[k];
+  const body = { firms: adminFirms, users: () => adminUsersSheet(), pro: adminPro, now: adminNow, fb: () => pushAskHtml('Bei neuem Feedback benachrichtigen') + `<div id="fblist">${feedbackAdminHtml()}</div>` }[k]();
   sheet(`<div class="sheet-head"><button class="pill sm" onclick="closeSheet(); adminCat = null; refresh()">Schließen</button><h2>${title}</h2></div><div id="adminsheet">${body}</div>`);
   $('#sheet').classList.add('full');
 }
 // Neue Daten: offenes Fenster auffrischen, sonst die Seite
 function adminRedraw() { if (tab !== 'admin') return; if (adminCat && !$('#sheet').hidden && $('#adminsheet')) openAdmin(adminCat); else refresh(); }
 const goAdmin = (r, id) => esc(`closeSheet(); adminCat = null; setRole(${JSON.stringify(String(r))}, ${JSON.stringify(String(id))})`);   // fertig fürs onclick-Attribut
+// Wer gerade arbeitet (nicht in Pause, kein vergessener Eintrag): Name, seit wann und die Arbeitszeit von heute, die live mitläuft
+const isRunning = u => u.open && !u.open.stale && !u.open.pause;
+function adminNow() {
+  const a = adminCache, list = a.users.filter(isRunning).sort((x, y) => x.open.since - y.open.since);
+  if (!list.length) return '<p class="muted center">Gerade ist niemand eingestempelt.</p>';
+  return `<div class="group">${list.map(u => `<button class="row" onclick="${goAdmin('as', u.uid)}"><span><span class="green">●</span> <b>${esc(u.name)}</b>
+    <div class="muted small">eingestempelt seit ${tod(u.open.since)}</div></span><b data-run="${u.today - a.at}">${clockStr(u.today + Date.now() - a.at)}</b></button>`).join('')}</div>
+  <p class="hint">Rechts die Arbeitszeit von heute ohne Pausen, sie läuft mit. Tippen öffnet die App so, wie der Nutzer sie sieht.</p>`;
+}
+setInterval(() => document.querySelectorAll('[data-run]').forEach(el => { el.textContent = clockStr(+el.dataset.run + Date.now()); }), 1000);
 function adminFirms() {
   const a = adminCache;
   return a.companies.length ? `<div class="group">${a.companies.map(c => `<button class="row" onclick="${goAdmin('boss', c.id)}"><span><b>${esc(c.name)}</b>
