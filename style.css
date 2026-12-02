@@ -604,13 +604,16 @@ label.row:has(>input:not([type=checkbox]):not([type=color]):not(.full)),label.ro
 .erow2 select{flex:1;min-width:0}
 .grecaptcha-badge{visibility:hidden}   /* reCAPTCHA-Hinweis steht stattdessen auf der Anmeldeseite (App Check) */
 
-/* Startbild: erst die Sonne, dann die zwei Striche, jeweils von unten mit kurzem Nachfedern. Steht dann, bis die App geladen ist.
-   app.js blendet es aus; hängt etwas, geht es nach 12 s von selbst weg. Hintergrund = gewählter Hintergrund (index.html). */
-#splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:var(--bgimg),var(--bg);transition:opacity .35s;animation:splashOff .3s 12s forwards}
-#splash svg{width:132px;overflow:visible}
-#splash g[class^=sp-]{animation:splashUp .6s cubic-bezier(.3,.7,.4,1) both}
-#splash g.sp-l1{animation-delay:.38s}#splash g.sp-l2{animation-delay:.52s}
+/* Startbild: erst die Sonne, dann die zwei Striche, jeweils weich von unten. Steht dann, bis die App geladen ist.
+   app.js blendet es aus; hängt etwas, geht es nach 12 s von selbst weg. Hintergrund = beim Start festgehaltener Hintergrund des Nutzers (index.html).
+   Jedes Teil ist eine eigene Ebene (will-change), so wird nur verschoben und nichts neu gezeichnet: kein Flackern. */
+#splash{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:var(--sbgimg,var(--bgimg)),var(--sbg,var(--bg));transition:opacity .4s ease;animation:splashOff .3s 12s forwards}
+#splash .sp-icon{position:relative;width:144px;aspect-ratio:100/80}
+#splash svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;will-change:transform,opacity;animation:splashUp .9s cubic-bezier(.22,1,.36,1) both}
+#splash svg.sp-l1{animation-delay:.28s}#splash svg.sp-l2{animation-delay:.44s}
 #splash.out{opacity:0;pointer-events:none}
-@keyframes splashUp{0%{opacity:0;transform:translateY(34px)}55%{opacity:1;transform:translateY(-5px)}78%{transform:translateY(1.5px)}100%{opacity:1;transform:none}}
+body:has(#splash:not(.out)) :is(main,nav,#fbbtn){visibility:hidden;animation:splashShow 0s 12s forwards}   /* App erst beim Ausblenden zeigen, spätestens nach 12 s */
+@keyframes splashShow{to{visibility:visible}}
+@keyframes splashUp{from{opacity:0;transform:translate3d(0,26px,0)}to{opacity:1;transform:none}}
 @keyframes splashOff{to{opacity:0;visibility:hidden}}
-@media (prefers-reduced-motion:reduce){#splash g[class^=sp-]{animation-duration:.01s;animation-delay:0s}}
+@media (prefers-reduced-motion:reduce){#splash svg{animation-duration:.01s;animation-delay:0s}}

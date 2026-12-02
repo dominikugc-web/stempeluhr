@@ -1161,6 +1161,7 @@ if (splash) {
   // Skripte laufen erst nach dem Laden: ist die Animation dann schon vorbei, gilt sie sofort als fertig
   const fly = (splash.getAnimations?.({ subtree: true }) || []).filter(a => a.animationName !== 'splashOff');
   Promise.all(fly.map(a => a.finished.catch(() => {}))).then(() => { flown = true; hide(); });
+  setTimeout(() => { obs.disconnect(); flown = ready = true; hide(); }, 12000);   // Notbremse, falls das Laden hängt
 }
 startCloud();
 setInterval(() => tab === 'start' && $('#sheet').hidden && updateStart(), 1000);
