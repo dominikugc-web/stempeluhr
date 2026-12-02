@@ -23,6 +23,7 @@ function applyTheme() {
   r.setProperty('--bgimg', bg[2]);
   document.documentElement.classList.toggle('light', bg[3] === 'light');   // Light-Modus: helle Flächen, dunkle Schrift
   $('meta[name=theme-color]').content = bg[1];
+  if (!window.ADMIN_APP) try { localStorage.setItem('dl-bg', JSON.stringify(bg.slice(1))); } catch {}   // fürs Startbild beim nächsten Öffnen (index.html)
 }
 const progColor = p => p >= 110 ? 'var(--over)' : p >= 100 ? 'var(--ok)' : p >= 80 ? 'var(--near)' : 'var(--minus)';
 

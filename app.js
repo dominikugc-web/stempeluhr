@@ -1151,6 +1151,17 @@ function exportPdf(y, m, asBlob, o = {}) {
 }
 
 // ---------- boot ----------
+// Startbild (#splash): weg, sobald das Logo eingeflogen ist und die App echten Inhalt zeigt (nicht den Platzhalter „Lädt …“)
+const splash = $('#splash');
+if (splash) {
+  let flown = false, ready = false;
+  const hide = () => { if (!flown || !ready) return; splash.classList.add('out'); setTimeout(() => splash.remove(), 400); };
+  const obs = new MutationObserver(() => { if (view.firstElementChild && !view.querySelector('[data-loading]')) { obs.disconnect(); ready = true; hide(); } });
+  obs.observe(view, { childList: true, subtree: true });
+  // Skripte laufen erst nach dem Laden: ist die Animation dann schon vorbei, gilt sie sofort als fertig
+  const fly = (splash.getAnimations?.({ subtree: true }) || []).filter(a => a.animationName !== 'splashOff');
+  Promise.all(fly.map(a => a.finished.catch(() => {}))).then(() => { flown = true; hide(); });
+}
 startCloud();
 setInterval(() => tab === 'start' && $('#sheet').hidden && updateStart(), 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#sheet').hidden && me) render(); });

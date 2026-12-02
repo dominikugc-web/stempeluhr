@@ -135,7 +135,7 @@ function startCloud() {
   fb.db.settings({ ignoreUndefinedProperties: true, merge: true });
   if (!emu) fb.db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
   fb.auth.getRedirectResult().catch(authError);
-  view.innerHTML = '<p class="center muted" style="margin-top:40vh">Lädt …</p>';
+  view.innerHTML = '<p class="center muted" style="margin-top:40vh" data-loading>Lädt …</p>';
   showTabs(false);
   fb.auth.onAuthStateChanged(u => {
     off(unsubs); off(companyUnsubs); viewUnsub?.(); viewUnsub = null;
